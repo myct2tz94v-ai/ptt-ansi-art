@@ -604,21 +604,6 @@ input[type="range"] {
   align-items: center;
   gap: 8px;
 }
-.footer-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid #2a394b;
-  background: #121a24;
-  color: #c8d8ea;
-  font-size: 0.72rem;
-  text-decoration: none;
-}
-.footer-badge strong {
-  color: #ffffff;
-}
 
 .toast {
   position: fixed;

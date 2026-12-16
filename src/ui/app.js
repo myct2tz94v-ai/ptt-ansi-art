@@ -4,7 +4,6 @@ import {
   SAFE_HALF_COLS,
   SAFE_LINE_BYTES,
   STYLE_MODES,
-  TUI_PTT_CONFIG,
   WARN_LINE_BYTES,
 } from "../config.js";
 import {
@@ -348,21 +347,6 @@ function bindDragDrop(target) {
   });
 }
 
-function initFooter() {
-  const slot = el("tuiPttSlot");
-  if (TUI_PTT_CONFIG.url) {
-    const a = document.createElement("a");
-    a.href = TUI_PTT_CONFIG.url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.className = "footer-badge";
-    a.innerHTML = `ANSI 行動瀏覽推薦：<strong>${TUI_PTT_CONFIG.name}</strong>`;
-    slot.replaceWith(a);
-  } else {
-    slot.innerHTML = `衍生自 <strong>${TUI_PTT_CONFIG.name}</strong>（${TUI_PTT_CONFIG.statusNote}）`;
-  }
-}
-
 function bindEvents() {
   el("tab-tune").addEventListener("click", () => switchTab("tune"));
   el("tab-src").addEventListener("click", () => switchTab("src"));
@@ -438,7 +422,6 @@ function bindEvents() {
   el("btnDownPng").addEventListener("click", downloadPng);
 }
 
-initFooter();
 bindEvents();
 syncStyleButtons();
 applyModeControls(STYLE_MODES[state.style]);

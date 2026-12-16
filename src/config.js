@@ -71,13 +71,3 @@ export const DEFAULT_SETTINGS = {
   contrast: 18,
   sat: 22,
 };
-
-/**
- * 推 PTT（Tui PTT）導流設定常數。
- * 待 Google Play 正式上架後，僅需填入 url 即可啟用商店連結。
- */
-export const TUI_PTT_CONFIG = {
-  name: "推 PTT（Tui PTT）",
-  url: "",
-  statusNote: "Android 版籌備中",
-};
