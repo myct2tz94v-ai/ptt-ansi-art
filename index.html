@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PTT-ANSI 轉圖工具 — 78 欄半全形純前端轉換器</title>
+  <meta name="description" content="100% 瀏覽器本機運算的 PTT ANSI 圖片轉換工具，支援 78 欄半全形 DP 混排、Big5 安全白名單、Delta SGR 壓縮與 .ans / PNG 匯出。" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title-wrap">
+      <img class="topbar-logo" src="./assets/favicon.svg" alt="" />
+      <h1 class="topbar-title">PTT-ANSI 轉圖工具</h1>
+    </div>
+    <div class="topbar-right">
+      <span class="metric-pill ok" id="bytePill">0 / 240 B</span>
+      <label class="quick-upload">
+        換圖
+        <input type="file" id="fileInputTop" accept="image/*" />
+      </label>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Sticky Live Preview -->
+    <section class="preview-stage" aria-label="即時 ANSI 預覽">
+      <div class="stage-bar">
+        <span id="dimPill">78欄×32行 · 插畫銳利</span>
+        <div class="stage-actions">
+          <div class="bg-switch" role="group" aria-label="預覽底色切換">
+            <button type="button" id="bg-ptt" class="active">黑底</button>
+            <button type="button" id="bg-tui">推PTT</button>
+          </div>
+          <button type="button" class="zoom-btn" id="zoomBtn">放大</button>
+        </div>
+      </div>
+      <div class="canvas-frame" id="canvasFrame" title="點擊放大檢視，或直接拖放圖片至此">
+        <canvas id="ansiCanvas"></canvas>
+      </div>
+      <div class="glyph-stats" id="glyphStats">運算中…</div>
+      <div class="compat-banner" id="compatBanner" hidden>
+        已允許網點混色符號（<code>░▒▓</code>），適合 UTF-8／現代終端（如 term.ptt.cc、PttChrome）；傳統純 Big5 環境建議開啟「嚴格 Big5 相容」。
+      </div>
+      <div class="compat-banner" id="splitBanner" hidden>
+        畫面包含 <strong>Big5 雙色切半字</strong>（左／右半獨立著色），請點擊匯出區的「下載 Big5 .ans」以保留雙色控制碼。
+      </div>
+    </section>
+
+    <!-- Tabbed Controls -->
+    <section class="deck" aria-label="轉換設定與匯出">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tab-tune" role="tab" aria-selected="true">畫質與引擎</button>
+        <button type="button" class="tab-btn" id="tab-src" role="tab" aria-selected="false">圖片與構圖</button>
+        <button type="button" class="tab-btn" id="tab-out" role="tab" aria-selected="false">複製與匯出</button>
+      </div>
+
+      <!-- Tab 1: Style & Tune -->
+      <div class="tab-pane active" id="pane-tune">
+        <div class="sec-label">選擇轉換風格（自動套用 78 欄安全與 Big5 設定）</div>
+        <div class="seg-2">
+          <button type="button" class="opt-btn style-btn active" id="style-sharp">
+            <strong>插畫銳利</strong>
+            <small>推薦預設 · 動漫公仔／Logo</small>
+          </button>
+          <button type="button" class="opt-btn style-btn" id="style-block">
+            <strong>紮實方塊</strong>
+            <small>純全形不毛邊 · 進板／像素風</small>
+          </button>
+          <button type="button" class="opt-btn style-btn" id="style-smooth">
+            <strong>柔和漸層</strong>
+            <small>網點混色 · 照片與光影（UTF-8）</small>
+          </button>
+          <button type="button" class="opt-btn style-btn" id="style-split">
+            <strong>終極雙色</strong>
+            <small>雙色切半字 · Big5 .ans 專用</small>
+          </button>
+        </div>
+
+        <label class="toggle-row">
+          <span>白底轉黑底（邊緣連通去背，保留角色內部白）</span>
+          <input type="checkbox" id="removeWhiteBgChk" />
+        </label>
+
+        <details class="adv-details" id="advDetails">
+          <summary class="adv-summary">進階微調（所有引擎開關與畫質滑桿）</summary>
+          <div class="adv-body">
+            <label class="toggle-row">
+              <span>嚴格 Big5 相容保護（禁用 <code>░▒▓</code>）</span>
+              <input type="checkbox" id="strictBig5Chk" checked />
+            </label>
+            <label class="toggle-row">
+              <span>卡通色塊淨化（保邊平滑）</span>
+              <input type="checkbox" id="smoothChk" checked />
+            </label>
+            <label class="toggle-row">
+              <span>半形輪廓符號（<code>/\|_-'.:()</code> 刻細線）</span>
+              <input type="checkbox" id="asciiEdgeChk" checked />
+            </label>
+            <label class="toggle-row">
+              <span>自動鎖定 240B 安全線</span>
+              <input type="checkbox" id="byteGuardChk" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Big5 雙色切半字（Big5 .ans 專用）</span>
+              <input type="checkbox" id="splitColorChk" />
+            </label>
+
+            <div class="slider-box">
+              <div class="slider-row">
+                <div class="slider-head"><span>色相保護（防藍／棕／膚色變灰）</span><b id="valHue">75%</b></div>
+                <input type="range" id="rngHue" min="0" max="100" value="75" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>網點混色克制度</span><b id="valGrain">60%</b></div>
+                <input type="range" id="rngGrain" min="0" max="100" value="60" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>輪廓銳利度</span><b id="valEdge">30%</b></div>
+                <input type="range" id="rngEdge" min="0" max="100" value="30" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>亮度</span><b id="valBright">0</b></div>
+                <input type="range" id="rngBright" min="-60" max="60" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>對比</span><b id="valContrast">18</b></div>
+                <input type="range" id="rngContrast" min="-40" max="80" value="18" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>鮮豔度</span><b id="valSat">22</b></div>
+                <input type="range" id="rngSat" min="-60" max="90" value="22" />
+              </div>
+            </div>
+            <button type="button" class="reset-btn" id="btnResetTune">重設為目前風格預設值</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tab 2: Source & Fit -->
+      <div class="tab-pane" id="pane-src">
+        <label class="upload-card" id="dropZone">
+          <span>點擊選擇圖片，或拖放圖片到此區</span>
+          <small>支援剪貼簿貼圖（Ctrl+V / Cmd+V）· 100% 本機運算不上傳</small>
+          <input type="file" id="fileInputMain" accept="image/*" />
+        </label>
+
+        <div class="sec-label">構圖縮放方式</div>
+        <div class="seg-2">
+          <button type="button" class="opt-btn active" id="fit-contain">完整顯示（不裁切）</button>
+          <button type="button" class="opt-btn" id="fit-cover">填滿畫布（置中裁切）</button>
+        </div>
+
+        <div class="sec-label">PTT 畫布規格（安全寬度 78 欄）</div>
+        <div class="seg-3">
+          <button type="button" class="opt-btn" id="pre-sig">簽名檔<br>78×6</button>
+          <button type="button" class="opt-btn" id="pre-welcome">進板畫面<br>78×23</button>
+          <button type="button" class="opt-btn active" id="pre-post">文章彩圖<br>78×32</button>
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-row">
+            <div class="slider-head"><span>彈性行數微調</span><b id="valRows">32 行</b></div>
+            <input type="range" id="rngRows" min="4" max="60" value="32" />
+          </div>
+        </div>
+
+        <div class="sec-label">內建範例圖</div>
+        <div class="seg-3">
+          <button type="button" class="opt-btn active" id="smp-sunset">夕陽山海</button>
+          <button type="button" class="opt-btn" id="smp-cat">橘貓剪影</button>
+          <button type="button" class="opt-btn" id="smp-neon">霓虹推字</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Export -->
+      <div class="tab-pane" id="pane-out">
+        <div class="seg-2">
+          <button type="button" class="act-btn primary" id="btnCopyEsc">複製標準 ANSI（ESC）</button>
+          <button type="button" class="act-btn" id="btnCopyStar">複製 *[ 檢視碼</button>
+          <button type="button" class="act-btn" id="btnDownBig5">下載 Big5 .ans</button>
+          <button type="button" class="act-btn" id="btnDownUtf8">下載 UTF-8 .ans</button>
+        </div>
+        <button type="button" class="act-btn" id="btnDownPng">存成高解析預覽 PNG</button>
+
+        <div class="foot-note">
+          <strong>貼進 PTT 操作提示：</strong>
+          複製「標準 ANSI（ESC）」後，在 <code>term.ptt.cc</code> 或 <code>PttChrome</code> 發文編輯區（或進板畫面編輯器）按 <code>Shift+Insert</code>（或右鍵貼上純文字）即可保留色彩；若要在 PTT 編輯器手動看色碼，請複製 <code>*[</code> 檢視碼。
+        </div>
+
+        <div class="sec-label">前 4 行控制碼預覽（Delta SGR 最小化壓縮）</div>
+        <div class="code-box" id="codePreview"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-row">
+      <span>100% 瀏覽器本機運算（Client-side Canvas），圖片絕不傳送至任何伺服器、無追蹤碼或廣告。</span>
+      <span id="tuiPttSlot" class="footer-badge"></span>
+    </div>
+    <div class="footer-row">
+      <span>張貼前請留意原圖著作權與 PTT 各看板進板／簽名檔／推文板規。</span>
+      <span>MIT License · Open Source</span>
+    </div>
+  </footer>
+</div>
+
+<!-- Fullscreen Zoom Modal -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="放大預覽">
+  <canvas id="zoomCanvas"></canvas>
+  <button type="button" class="lightbox-close" id="closeLightboxBtn">點任意處關閉放大檢視</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>
